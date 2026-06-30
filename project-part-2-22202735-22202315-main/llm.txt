@@ -1,0 +1,388 @@
+LLM utilizado: ChatGPT
+Humano: Cria uma função em Flutter , que recebe como parâmetro um inteiro
+numeroHospitais e devolve uma lista com os hospitais mais próximos da localização atual do utilizador.
+ A função deve começar por verificar se o dispositivo está ligado à internet através de conecctivityService.
+. Depois, deve obter a localização atual com locationService.onLocationChanged().first.
+ Consoante o estado da ligação, deve buscar a lista de hospitais usando remote.getAllHospitals()
+ se estiver online, ou local.getAllHospitals() se estiver offline. Cada hospital tem coordenadas de
+ latitude e longitude. A função deve calcular a distância entre o utilizador e cada hospital
+ ordenar a lista pela distância crescente, e devolver os numeroHospitais mais próximos como resultado.
+
+Chatgpt:Claro, Miguel! Aqui está a função  em Flutter, seguindo exatamente os requisitos que referiste:
+
+ import 'package:connectivity_plus/connectivity_plus.dart';
+ import 'package:geolocator/geolocator.dart';
+ import 'package:location/location.dart';
+
+ /// Esta função devolve uma lista com os [numeroHospitais] mais próximos
+ /// da localização atual do utilizador.
+ /// Recorre ao `connectivityService` para verificar o estado da ligação,
+ /// ao `locationService` para obter a localização atual, e
+ /// usa `Geolocator.distanceBetween` para calcular as distâncias.
+ ///
+ /// - Se estiver online, busca os hospitais com `remote.getAllHospitals()`.
+ /// - Se estiver offline, usa `local.getAllHospitals()`.
+ Future<List<Hospital>> maisProximos({
+   required int numeroHospitais,
+   required Connectivity connectivityService,
+   required Location locationService,
+   required RemoteHospitalService remote,
+   required LocalHospitalService local,
+ }) async {
+   final connectivity = await connectivityService.checkConnectivity();
+
+   // Obter localização atual do utilizador
+   final locationData = await locationService.onLocationChanged.first;
+
+   final double userLatitude = locationData.latitude!;
+   final double userLongitude = locationData.longitude!;
+
+   // Buscar hospitais dependendo da conetividade
+   final List<Hospital> hospitais = (connectivity != ConnectivityResult.none)
+       ? await remote.getAllHospitals()
+       : await local.getAllHospitals();
+
+   // Calcular distâncias e ordenar
+   hospitais.sort((a, b) {
+     final distanciaA = Geolocator.distanceBetween(
+       userLatitude,
+       userLongitude,
+       a.latitude,
+       a.longitude,
+     );
+     final distanciaB = Geolocator.distanceBetween(
+       userLatitude,
+       userLongitude,
+       b.latitude,
+       b.longitude,
+     );
+     return distanciaA.compareTo(distanciaB);
+   });
+
+   // Retornar apenas os mais próximos
+   return hospitais.take(numeroHospitais).toList();
+ }
+
+Notas:
+A função assume que a classe Hospital tem os atributos latitude e longitude do tipo double.
+
+Os parâmetros connectivityService, locationService, remote, e local devem ser passados como dependências externas, promovendo testabilidade.
+
+Se quiseres, posso ajudar a definir as classes Hospital, RemoteHospitalService e LocalHospitalService para contexto completo.
+
+
+Humano: Implementa uma versão alternativa dessa função que não inicialize a os paraemtos como required
+
+
+Claro, Miguel. Aqui está uma versão alternativa da função maisProximos que não recebe os serviços como parâmetros, mas os inicializa internamente dentro da própria função:
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:location/location.dart';
+
+/// Esta função devolve uma lista com os [numeroHospitais] mais próximos
+/// da localização atual do utilizador.
+/// Internamente inicializa os serviços necessários:
+/// - `Connectivity` para verificar a ligação à internet
+/// - `Location` para obter a localização atual
+/// - Usa `RemoteHospitalService` se online, ou `LocalHospitalService` se offline
+Future<List<Hospital>> maisProximos(int numeroHospitais) async {
+  final connectivityService = Connectivity();
+  final locationService = Location();
+  final remote = RemoteHospitalService();
+  final local = LocalHospitalService();
+
+  final connectivity = await connectivityService.checkConnectivity();
+
+  // Obter localização atual do utilizador
+  final locationData = await locationService.onLocationChanged.first;
+  final double userLatitude = locationData.latitude!;
+  final double userLongitude = locationData.longitude!;
+
+  // Buscar hospitais dependendo da conetividade
+  final List<Hospital> hospitais = (connectivity != ConnectivityResult.none)
+      ? await remote.getAllHospitals()
+      : await local.getAllHospitals();
+
+  // Calcular distâncias e ordenar
+  hospitais.sort((a, b) {
+    final distanciaA = Geolocator.distanceBetween(
+      userLatitude,
+      userLongitude,
+      a.latitude,
+      a.longitude,
+    );
+    final distanciaB = Geolocator.distanceBetween(
+      userLatitude,
+      userLongitude,
+      b.latitude,
+      b.longitude,
+    );
+    return distanciaA.compareTo(distanciaB);
+  });
+
+  // Retornar apenas os mais próximos
+  return hospitais.take(numeroHospitais).toList();
+}
+
+
+
+
+Considerações:
+Esta versão é mais rápida de usar, mas menos testável e menos flexível, pois não permite injetar mocks ou serviços alternativos.
+É útil para chamadas diretas sem gestão avançada de dependências.
+
+----------------------------------------------------------------
+Cunclusao do Grupo escolhemos a segunda versao pois nos interessa receber as variaveis como parametros mas sim que seja usadas dentro das funções
+uma vez que muitas delas ja sao iniciados no sns repositository n oentanto ainda tivemos que fazer algumas alterações
+para obter a versão final como esta demonstrada abaixo.
+
+  Future<List<Hospital>> maisProximos(int numeroHospitais) async {
+    bool conectado = await conecctivityService.checkConnectivity();
+
+
+    LocationData currentPosition = await locationService.onLocationChanged().first;
+
+    if (conectado) {
+
+
+
+      List<Hospital> listaHospitais = await remote.getAllHospitals();
+
+      listaHospitais.sort((a, b) {
+        double distanciaA = Geolocator.distanceBetween(
+          currentPosition.latitude!,
+          currentPosition.longitude!,
+          a.latitude!,
+          a.longitude!,
+        );
+
+        double distanciaB = Geolocator.distanceBetween(
+          currentPosition.latitude!,
+          currentPosition.longitude!,
+          b.latitude!,
+          b.longitude!,
+        );
+
+        return distanciaA.compareTo(distanciaB);
+      });
+
+      return listaHospitais.take(numeroHospitais).toList();
+    } else {
+
+
+      List<Hospital> listaHospitais = await local.getAllHospitals();
+
+      listaHospitais.sort((a, b) {
+        double distanciaA = Geolocator.distanceBetween(
+          currentPosition.latitude!,
+          currentPosition.longitude!,
+          a.latitude!,
+          a.longitude!,
+        );
+
+        double distanciaB = Geolocator.distanceBetween(
+          currentPosition.latitude!,
+          currentPosition.longitude!,
+          b.latitude!,
+          b.longitude!,
+        );
+
+        return distanciaA.compareTo(distanciaB);
+      });
+
+      return listaHospitais.take(numeroHospitais).toList();
+    }
+  } faz antes deste
+
+
+LLM utilizando:GPT
+Humano:   FormField<DateTime> buildDataehoraField() {
+            return TestableFormField<DateTime>(
+              key: Key('evaluation-datetime-field'),
+              getValue: () => _dataSelecionada,
+              internalSetValue: (state, value) {
+                _dataSelecionada = value;
+                state.didChange(value);
+              },
+              validator: (value) {
+                if (value == null) {
+                  return 'Por favor insira a data e hora';
+                }
+                return null;
+              },
+              onSaved: (value) {
+                _dataSelecionada = value!;
+              },
+              builder: (field) {
+                return TextField(
+                  controller: _dataController,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  keyboardType: TextInputType.datetime,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: Colors.grey[100],
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    labelText: 'Data e hora - 31/12/2024 23:59',
+                    labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+                    errorText: field.errorText,
+                    helperText: field.errorText == null ? ' ' : null,
+                    errorStyle: const TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onChanged: (value) {
+                    try {
+                      final parsed = DateFormat('dd/MM/yyyy HH:mm').parseStrict(value);
+                      field.didChange(parsed);
+                    } catch (_) {
+                      field.didChange(null);
+                    }
+                  },
+                );
+              },
+            );
+          }
+Chat da me uma versao deste campo respeitando os padroes ja feitos mas agora sendo com um picker
+
+LLM : Claro, Miguel. Aqui está a versão do teu TestableFormField<DateTime> adaptada para usar um DateTime picker (em vez de entrada manual), mantendo o estilo e validações conforme o padrão já implementado:
+FormField<DateTime> buildDataehoraField() {
+  return TestableFormField<DateTime>(
+    key: const Key('evaluation-datetime-field'),
+    getValue: () => _dataSelecionada,
+    internalSetValue: (state, value) {
+      _dataSelecionada = value;
+      state.didChange(value);
+    },
+    validator: (value) {
+      if (value == null) {
+        return 'Por favor insira a data e hora';
+      }
+      return null;
+    },
+    onSaved: (value) {
+      _dataSelecionada = value!;
+    },
+    builder: (field) {
+      return GestureDetector(
+        onTap: () async {
+          final agora = DateTime.now();
+          final data = await showDatePicker(
+            context: field.context,
+            initialDate: _dataSelecionada ?? agora,
+            firstDate: DateTime(2000),
+            lastDate: DateTime(2100),
+          );
+
+          if (data != null) {
+            final hora = await showTimePicker(
+              context: field.context,
+              initialTime: TimeOfDay.fromDateTime(_dataSelecionada ?? agora),
+            );
+
+            if (hora != null) {
+              final selecionado = DateTime(
+                data.year,
+                data.month,
+                data.day,
+                hora.hour,
+                hora.minute,
+              );
+              _dataController.text = DateFormat('dd/MM/yyyy HH:mm').format(selecionado);
+              field.didChange(selecionado);
+            }
+
+Humano : Da me entaao outra opcao para poderes considerar entre mais que uma opçao
+
+LLM: Claro, Miguel — aqui tens uma segunda opção que continua a usar TestableFormField<DateTime> com um DateTimePicker, mas agora com uma abordagem mais material-native, utilizando showDatePicker e showTimePicker dentro de uma TextFormField customizada com InkWell, para manter um comportamento mais limpo e fluido visualmente.
+FormField<DateTime> buildDataehoraField() {
+  return TestableFormField<DateTime>(
+    key: const Key('evaluation-datetime-field'),
+    getValue: () => _dataSelecionada,
+    internalSetValue: (state, value) {
+      _dataSelecionada = value;
+      state.didChange(value);
+    },
+    validator: (value) {
+      if (value == null) {
+        return 'Por favor insira a data e hora';
+      }
+      return null;
+    },
+    onSaved: (value) {
+      _dataSelecionada = value!;
+    },
+    builder: (field) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: () async {
+              final agora = DateTime.now();
+              final data = await showDatePicker(
+                context: field.context,
+                initialDate: _dataSelecionada ?? agora,
+                firstDate: DateTime(2000),
+                lastDate: DateTime(2100),
+              );
+
+              if (data != null) {
+                final hora = await showTimePicker(
+                  context: field.context,
+                  initialTime: TimeOfDay.fromDateTime(_dataSelecionada ?? agora),
+                );
+
+                if (hora != null) {
+                  final selecionado = DateTime(
+                    data.year,
+                    data.month,
+                    data.day,
+                    hora.hour,
+                    hora.minute,
+                  );
+                  _dataController.text = DateFormat('dd/MM/yyyy HH:mm').format(selecionado);
+                  field.didChange(selecionado);
+                }
+              }
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: InputDecorator(
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: Colors.grey[100],
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                labelText: 'Data e hora - 31/12/2024 23:59',
+                labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+                errorText: field.errorText,
+                helperText: field.errorText == null ? ' ' : null,
+                errorStyle: const TextStyle(
+                  color: Colors.red,
+                  fontWeight: FontWeight.bold,
+                ),
+                suffixIcon: const Icon(Icons.event),
+              ),
+              child: Text(
+                _dataController.text.isNotEmpty
+                    ? _dataController.text
+                    : 'Seleciona a data e hora',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+---------------------------------
+Conclusão do grupo optamos por escolher a primeira versão pois consideramos mais simples ,
+no entanto tivesmos que recorrer a algumas pequenas alterações para poder ficar de acordo com a funcionaliadade do projeto
+
